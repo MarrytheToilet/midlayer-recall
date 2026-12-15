@@ -1,0 +1,16 @@
+{
+  "model": "~/models/Qwen2.5-0.5B-Instruct",
+  "model_repo": "Qwen/Qwen2.5-0.5B-Instruct",
+  "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "device": "cuda:0",
+  "dtype": "float32",
+  "attention_backend": "eager",
+  "max_answer_tokens": 50,
+  "max_prompt_tokens": 1024,
+  "max_gpu_gib": 4,
+  "reserve_gpu_gib": 8,
+  "max_gpu_fraction": 0.25,
+  "reserve_host_gib": 6,
+  "cpu_threads": 2,
+  "seed": 20261030
+}

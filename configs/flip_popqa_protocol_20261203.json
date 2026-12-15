@@ -1,0 +1,88 @@
+{
+  "protocol_id": "flip_popqa_protocol_20261203",
+  "parent_protocol": "configs/flip_protocol_20261203.json",
+  "status": "supplementary replication on PopQA; frozen before any PopQA flip pool existed. All analysis settings are copied unchanged from the parent protocol; PopQA TOST margins are set from PopQA discovery by the parent rule before any PopQA validation/confirmation trace",
+  "questions": {
+    "discovery": "data/flip_supp/popqa_discovery.jsonl",
+    "validation": "data/flip_supp/popqa_validation.jsonl",
+    "confirmation": "data/flip_supp/popqa_confirmation.jsonl"
+  },
+  "question_selection": "scripts/prepare_flip_supp_data.py: seeded (20261203) uniform samples of the frozen_v2 subject-hash splits; popularity (Wikipedia page views s_pop, o_pop) is attached but not used for selection",
+  "confirmatory_splits": [
+    "validation",
+    "confirmation"
+  ],
+  "max_questions": {
+    "discovery": 500,
+    "validation": 500,
+    "confirmation": 1000
+  },
+  "max_answer_tokens": 50,
+  "seed": 20261203,
+  "prior_prompts": 256,
+  "lens_candidates_per_question": 16,
+  "lens_ridge_grid": [
+    0.0001,
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    100.0
+  ],
+  "late_fraction": 0.15,
+  "mid_band_depth": [
+    0.4,
+    0.7
+  ],
+  "contrast_layer_depth": [
+    0.5,
+    1.01
+  ],
+  "prior_lambdas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "contrast_lambdas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "max_dla_error": 0.01,
+  "models": {
+    "qwen25_05b": "models/Qwen2.5-0.5B-Instruct",
+    "llama32_3b": "models/Llama-3.2-3B-Instruct",
+    "llama31_8b": "models/Llama-3.1-8B-Instruct",
+    "qwen3_4b": "models/Qwen3-4B",
+    "qwen3_8b": "models/Qwen3-8B"
+  },
+  "hypotheses": {
+    "H1-H6": "identical to the parent protocol (same tests, Holm family, H2 gatekeeping, h6_margin), applied to PopQA items",
+    "P1": "subject popularity: median log10(s_pop) of control items > flip items (one-sided Mann-Whitney U, alpha 0.05, pooled validation+confirmation)",
+    "P2": "retrieval strength tracks popularity: across control and flip items, Spearman(log10 s_pop, mid-band linear-lens correct-minus-foil margin) > 0 (one-sided)",
+    "P3": "flip items behave like weakly retrieved control items: after regressing mid-band lens c-f on log10 s_pop over control items, the flip-item mean residual is < 0 (one-sided Welch against control residuals); descriptive only",
+    "descriptive": "flip rate (flip / (flip + control)) and coverage by s_pop tercile (tercile cut points from PopQA discovery s_pop of all questions)",
+    "correction": "Holm over H1, H2, H3, H3b, H4, H6, P1, P2 within each model",
+    "bootstrap": {
+      "samples": 10000,
+      "unit": "question"
+    }
+  },
+  "tost_margin": {
+    "Qwen2.5-0.5B-Instruct": 0.159,
+    "Llama-3.2-3B-Instruct": 1.06,
+    "Qwen3-4B": 3.363,
+    "Llama-3.1-8B-Instruct": 1.035,
+    "Qwen3-8B": 3.338
+  },
+  "h6_margin": 0.1,
+  "tost_margin_rule": "0.5 x |PopQA discovery control-group mean mid-band linear-lens correct-minus-foil margin|, per model",
+  "amendments": [
+    "2026-12-03 (21:35 CST): Qwen2.5-0.5B PopQA margin 0.159 by the frozen rule (discovery control mid c-f -0.32, n=34; H2 fails so its H3/H3b are gated). Added before any PopQA validation/confirmation trace",
+    "2026-12-03 (22:17 CST): Llama-3.2-3B-Instruct PopQA margin 1.06 by the frozen rule, set automatically by scripts/freeze_popqa_margin.py from its discovery trace (control mid c-f 2.12, n_control=82, n_flip=74). Added before any Llama-3.2-3B-Instruct PopQA validation/confirmation trace",
+    "2026-12-03 (23:46 CST): Qwen3-4B PopQA margin 3.363 by the frozen rule, set automatically by scripts/freeze_popqa_margin.py from its discovery trace (control mid c-f 6.73, n_control=62, n_flip=66). Added before any Qwen3-4B PopQA validation/confirmation trace",
+    "2026-12-04 (01:52 CST): Llama-3.1-8B-Instruct PopQA margin 1.035 by the frozen rule, set automatically by scripts/freeze_popqa_margin.py from its discovery trace (control mid c-f 2.07, n_control=126, n_flip=68). Added before any Llama-3.1-8B-Instruct PopQA validation/confirmation trace",
+    "2026-12-04 (04:00 CST): Qwen3-8B PopQA margin 3.338 by the frozen rule, set automatically by scripts/freeze_popqa_margin.py from its discovery trace (control mid c-f 6.68, n_control=85, n_flip=66). Added before any Qwen3-8B PopQA validation/confirmation trace"
+  ]
+}

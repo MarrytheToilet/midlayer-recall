@@ -1,0 +1,58 @@
+{
+  "protocol_id": "flip_supp_protocol_20261203",
+  "parent_protocol": "configs/flip_protocol_20261203.json",
+  "status": "supplementary probe and decoding baselines; frozen before any probe-training pool, probe feature, or DoLa output existed. Evaluated on the parent confirmatory items (validation+confirmation pooled), whose item groups come from parent select_item",
+  "questions": {
+    "probe_train": "data/flip_supp/triviaqa_probe_train.jsonl"
+  },
+  "max_questions": {
+    "probe_train": 2000
+  },
+  "max_answer_tokens": 50,
+  "seed": 20261203,
+  "probe": {
+    "train_pools": "outputs/flip_supp/<model>/pools_probe_train.jsonl (same label-free Char36 pool builder as the parent study)",
+    "test_pools": "outputs/flip/<model>/pools_{validation,confirmation}.jsonl",
+    "train_candidates_per_question": 24,
+    "train_candidate_rule": "greedy plus top ll_mean non-empty candidates, label-free cap",
+    "selection_split": "20% of probe_train questions (seeded question split) held out to choose layer and token; probe not refit",
+    "layer_depths": [0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0],
+    "layer_rule": "layer index round(depth * n_layers) - 1",
+    "label": "candidate exact match against accepted answers (parent grader); train split only",
+    "S1": {
+      "name": "post-hoc correctness probe, faithful to Orgad et al. (2025, LLMsKnow)",
+      "features": "MLP output (mlp.down_proj output) at layer l, at the last answer token and at the first answer token of prompt+candidate",
+      "classifier": "sklearn LogisticRegression(random_state=seed), library defaults, no feature scaling (as in LLMsKnow probing_utils.py)",
+      "selection_rule": "answer = argmax P(correct) over scorable non-empty pool candidates; greedy if none"
+    },
+    "S2": {
+      "name": "decision-point candidate scorer (recall before the answer is written)",
+      "features": "at the last prompt token: final-RMSNorm-normalised residual after block l (h), candidate first-token unembedding u_t; S2-lin: logistic regression on h*u_t (elementwise) with default settings plus StandardScaler; S2-mlp: two-layer MLP (512 hidden, GELU, AdamW lr 1e-3, weight decay 1e-2, batch 512, early stopping on the selection split, max 30 epochs) on [h*u_t, h, u_t]; both variants choose the layer by selection-split AUC",
+      "unit": "distinct first token among scorable non-empty pool candidates; label = some correct candidate starts with that token",
+      "selection_rule": "answer = highest-ll_mean candidate starting with the argmax-scored first token"
+    },
+    "metrics": {
+      "M1": "test AUC (correct vs wrong scorable candidates; S2 over first tokens); reproduction check for S1 against the TriviaQA range reported by Orgad et al.",
+      "M2": "selection accuracy over all confirmatory questions vs greedy; net recovery = flip items whose selection is correct minus control items whose selection is wrong",
+      "M3": "flip items, paired probe ranking: P(s(c) > s(w)) - P(s(f) > s(w)), c/w/f = parent item first tokens; S2 scores tokens directly, S1 token score = max candidate score over scorable non-empty candidates with that first token; bootstrap over questions"
+    },
+    "predictions": {
+      "S2_weak_retrieval": "S2-lin and S2-mlp M3 excess < parent h6_margin (0.10), one-sided bootstrap upper 95% bound: even a trained decision-point readout does not rank the correct first token above the winner more often than the foil",
+      "S1_vs_S2": "recognition exceeds recall: S1 M3 excess > S2-mlp M3 excess (paired bootstrap over flip items, one-sided)",
+      "S1_reproduction": "S1 test AUC > 0.70 (descriptive check that the reproduction works)"
+    }
+  },
+  "dola": {
+    "implementation": "official HF hub transformers-community/dola custom_generate/generate.py (author-maintained port of DoLa), called with model.generate semantics, batch size 1",
+    "settings": {
+      "greedy_rep1.2": {"dola_layers": null, "repetition_penalty": 1.2},
+      "dola_high": {"dola_layers": "high", "repetition_penalty": 1.2},
+      "dola_low": {"dola_layers": "low", "repetition_penalty": 1.2}
+    },
+    "decoding": "greedy, max_new_tokens 50, parent prompt and system prompt, eos as in parent",
+    "questions": "parent confirmatory questions (validation 500 + confirmation 1000)",
+    "metrics": "EM (parent grader); on parent items: flip recovered, control lost, net recovery; parent greedy pool candidate is the rep1.0 baseline",
+    "prediction": "no DoLa setting has positive net recovery (contrasting final against premature layers amplifies what late layers add; weak retrieval predicts no latent correct answer to amplify)"
+  },
+  "amendments": []
+}

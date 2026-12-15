@@ -1,0 +1,14 @@
+{
+  "model": "~/models/Qwen2.5-0.5B",
+  "device": "cuda:0",
+  "dtype": "bfloat16",
+  "attention_backend": "eager",
+  "max_answer_tokens": 50,
+  "max_prompt_tokens": 1024,
+  "max_gpu_gib": 4,
+  "reserve_gpu_gib": 8,
+  "max_gpu_fraction": 0.25,
+  "reserve_host_gib": 6,
+  "cpu_threads": 2,
+  "seed": 20261030
+}

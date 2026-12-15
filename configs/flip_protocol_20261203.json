@@ -1,0 +1,92 @@
+{
+  "protocol_id": "flip_protocol_20261203",
+  "status": "margins frozen from discovery for models listed in tost_margin before any validation/confirmation trace; remaining models are added after their discovery trace only",
+  "questions": {
+    "discovery": "data/triviaqa/discovery.jsonl",
+    "validation": "data/triviaqa/validation.jsonl",
+    "confirmation": "data/triviaqa/confirmation.jsonl"
+  },
+  "confirmatory_splits": [
+    "validation",
+    "confirmation"
+  ],
+  "max_questions": {
+    "discovery": 500,
+    "validation": 500,
+    "confirmation": 1000
+  },
+  "max_answer_tokens": 50,
+  "seed": 20261203,
+  "prior_prompts": 256,
+  "lens_candidates_per_question": 16,
+  "lens_ridge_grid": [
+    0.0001,
+    0.001,
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    100.0
+  ],
+  "late_fraction": 0.15,
+  "mid_band_depth": [
+    0.4,
+    0.7
+  ],
+  "contrast_layer_depth": [
+    0.5,
+    1.01
+  ],
+  "prior_lambdas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "contrast_lambdas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "max_dla_error": 0.01,
+  "models": {
+    "qwen25_05b": "models/Qwen2.5-0.5B-Instruct",
+    "llama32_3b": "models/Llama-3.2-3B-Instruct",
+    "llama31_8b": "models/Llama-3.1-8B-Instruct",
+    "qwen3_4b": "models/Qwen3-4B",
+    "qwen3_8b": "models/Qwen3-8B"
+  },
+  "hypotheses": {
+    "H1": "flip items: mean late-band DLA (attn+mlp) on correct-minus-winner divided by mean final correct-minus-winner margin > 0.5; question bootstrap lower bound",
+    "H2": "control items: mean mid-band linear-lens correct-minus-foil margin > 0; bootstrap lower bound",
+    "H3": "flip items: mean mid-band linear-lens correct-minus-foil margin < +tost_margin (one-sided non-superiority t-test, alpha 0.05): no latent correct advantage",
+    "H3b": "mid-band linear-lens correct-minus-foil margin larger in control than flip items (Welch, one-sided)",
+    "H4": "flip items: Spearman(prior correct-minus-winner, late-MLP DLA correct-minus-winner) > 0",
+    "H5": "descriptive: net recovery (flip gained minus control lost) for prior subtraction, late-MLP mean centering, layer contrast",
+    "H6": "flip items, paired: P(mid-band linear-lens c-w > 0) - P(mid-band linear-lens f-w > 0) < h6_margin (one-sided paired non-superiority, bootstrap upper 95% bound and paired t-test on indicator differences): the correct answer leads the eventual winner at mid-depth no more often than the foil does. Suppression predicts a positive excess. Gated by H2 like H3",
+    "descriptive": "flip items: lens c-w at the last pre-late layer divided by final c-w (fraction of the loss readable before the late band); raw-lens versions of H3/H6; control-item rate at which the foil leads the eventual winner",
+    "robustness": "H2/H3 contrasts also reported under the raw logit lens",
+    "correction": "Holm over H1, H2, H3, H3b, H4, H6 within each model",
+    "gatekeeping": "H2 is the instrument check: if H2 is not significant after Holm on the confirmatory set, H3, H3b and H6 are reported as uninterpretable for that model",
+    "bootstrap": {
+      "samples": 10000,
+      "unit": "question"
+    }
+  },
+  "tost_margin": {
+    "Qwen2.5-0.5B-Instruct": 1.13,
+    "Llama-3.2-3B-Instruct": 0.667,
+    "Llama-3.1-8B-Instruct": 0.502,
+    "Qwen3-4B": 1.255,
+    "Qwen3-8B": 1.24
+  },
+  "h6_margin": 0.1,
+  "tost_margin_rule": "0.5 x |discovery control-group mean mid-band linear-lens correct-minus-foil margin|, per model",
+  "amendments": [
+    "2026-12-03: after Llama-3.2-3B discovery showed flip mid-band c-f below zero, H3 changed from two-sided TOST to one-sided non-superiority and H3b added; made before any validation trace",
+    "2026-12-03: discovery flip-item SD (~4 logits, n~80) made 0.25x margin underpowered at n~300; margin rule changed to 0.5x and confirmatory set enlarged to validation(500)+confirmation(1000), pooled. TriviaQA confirmation.jsonl was used earlier only as a feedback-study transfer set; flip outcomes on it were never inspected. Made before any validation/confirmation trace",
+    "2026-12-03: Qwen2.5-0.5B discovery fails H2 (control mid-band linear-lens c-f = -2.26); under gatekeeping its H3/H3b are expected to be uninterpretable",
+    "2026-12-03 (20:40 CST): exploratory discovery inspection showed that the lens reads 65-78% of the flip c-w margin before the late band, so H1 is interpreted as 'the late band writes the margin directly', not 'the competition is decided late'. Added H6 (paired per-item suppression test against the within-question foil, absolute margin 0.10 chosen as a round rate, discovery excesses were -0.20/-0.06/+0.02) and the descriptive pre-late readable fraction. Holm family extended to H6. Made before any validation/confirmation trace existed (local and server checked)",
+    "2026-12-03 (20:45 CST): Qwen3-4B margin 1.255 added by the frozen rule from its discovery trace (control mid c-f 2.51). Its discovery flip mid c-f is +1.25 (CI90 upper 2.02), so H3 is expected to fail for Qwen3-4B; hypotheses unchanged. Added before any Qwen3-4B validation/confirmation trace",
+    "2026-12-03 (21:10 CST): Qwen3-8B margin 1.24 added by the frozen rule from its discovery trace (control mid c-f 2.48; discovery flip mid c-f +0.56, CI90 [-0.59, 1.71]). Hypotheses unchanged. Added before any Qwen3-8B validation/confirmation trace (server confirm queue was on Llama-3.2-3B)"
+  ]
+}

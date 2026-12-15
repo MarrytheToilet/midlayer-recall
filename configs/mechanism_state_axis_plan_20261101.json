@@ -1,0 +1,19 @@
+{
+  "status": "exploratory_frozen_after_qwen25_axis_controls_before_state_axis_matrix",
+  "created_utc": "2026-11-01T11:45:37.239413+00:00",
+  "question": "Does stronger target-axis feedback reflect the current question state, or only the marginal distribution of answer contrast directions?",
+  "inputs": "Existing128-pair M5 validation states and original target contrasts in each model; no new prompts,weights or outputs",
+  "matrix": "For each of256 natural question states, evaluate kappa for all128 actual pair contrasts, preserving the target-contrast marginal distribution exactly. Opposite sides use the same quadratic axis. Audit each native diagonal against its saved analytic gradient.",
+  "controls": [
+    "All other pair axes at the same state",
+    "Other pair axes with exactly matched common cue and relation; singleton blocks have no contrast and are separately counted; identical axes remain in controls"
+  ],
+  "statistics": "2000 joint pair bootstrap draws resample both state rows and contrast columns; connected-subject-component bootstrap secondary.2000 global and within-cue/relation permutation draws provide exploratory random-assignment comparisons. No output-based strata or axis selection; report all and preexisting baseline-successful rows descriptively.",
+  "interpretation": "Offline local-Jacobian control. A diagonal-minus-shuffled difference addresses state/axis association; neither control by itself establishes semantic specificity or an uncued task gain.",
+  "resources": {
+    "cpu_threads": 2,
+    "gpu_overlap": false,
+    "available_windows_gib_floor": 6,
+    "available_linux_gib_floor": 6
+  }
+}
