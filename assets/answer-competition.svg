@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="495" viewBox="0 0 1000 495" role="img">
+<title>Probe wins against one or all rivals · TriviaQA  ·  Fixed probe scores</title>
+<rect x="0.00" y="0" width="1000.00" height="495" fill="#fffcf9"/>
+<text x="32.00" y="53" font-family="Georgia, Cambria, Times New Roman, serif" font-size="36" font-weight="400" fill="#102644" text-anchor="start">Probe wins against one or all rivals</text>
+<text x="968.00" y="51" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="400" fill="#475974" text-anchor="end">TriviaQA  ·  Fixed probe scores</text>
+<rect x="32.00" y="75" width="936.00" height="1" fill="#aeb8c5"/>
+<rect x="32.00" y="97" width="19.00" height="15" fill="#f6bbce"/>
+<text x="60.00" y="111" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="400" fill="#475974" text-anchor="start">Beats every rival</text>
+<rect x="283.00" y="97" width="19.00" height="15" fill="#add7fa"/>
+<text x="311.00" y="111" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="400" fill="#475974" text-anchor="start">Win lost to another rival</text>
+<rect x="607.00" y="97" width="19.00" height="15" fill="#e9ecef"/>
+<text x="635.00" y="111" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="400" fill="#475974" text-anchor="start">Fails to beat the greedy error</text>
+<text x="268.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="end">Errors</text>
+<text x="784.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="end">vs. one</text>
+<text x="875.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="end">vs. all</text>
+<text x="968.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="end">Lost</text>
+<text x="32.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="start">Model</text>
+<text x="295.00" y="157" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#102644" text-anchor="start">Share of eligible errors</text>
+<text x="32.00" y="200" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="400" fill="#102644" text-anchor="start">Qwen2.5-0.5B</text>
+<rect x="295.00" y="176" width="88.09" height="34" fill="#f6bbce"/>
+<text x="339.04" y="199" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">22.4%</text>
+<rect x="383.09" y="176" width="164.88" height="34" fill="#add7fa"/>
+<text x="465.53" y="199" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">42.0%</text>
+<rect x="547.97" y="176" width="140.03" height="34" fill="#e9ecef"/>
+<text x="268.00" y="200" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">348</text>
+<text x="784.00" y="200" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">224</text>
+<text x="875.00" y="200" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">78</text>
+<text x="968.00" y="200" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">146</text>
+<text x="32.00" y="250" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="400" fill="#102644" text-anchor="start">Llama-3.2-3B</text>
+<rect x="295.00" y="226" width="159.84" height="34" fill="#f6bbce"/>
+<text x="374.92" y="249" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">40.7%</text>
+<rect x="454.84" y="226" width="104.56" height="34" fill="#add7fa"/>
+<text x="507.12" y="249" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">26.6%</text>
+<rect x="559.40" y="226" width="128.60" height="34" fill="#e9ecef"/>
+<text x="268.00" y="250" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">327</text>
+<text x="784.00" y="250" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">220</text>
+<text x="875.00" y="250" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">133</text>
+<text x="968.00" y="250" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">87</text>
+<text x="32.00" y="300" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="400" fill="#102644" text-anchor="start">Llama-3.1-8B</text>
+<rect x="295.00" y="276" width="188.31" height="34" fill="#f6bbce"/>
+<text x="389.16" y="299" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">47.9%</text>
+<rect x="483.31" y="276" width="103.16" height="34" fill="#add7fa"/>
+<text x="534.89" y="299" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">26.2%</text>
+<rect x="586.48" y="276" width="101.53" height="34" fill="#e9ecef"/>
+<text x="268.00" y="300" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">240</text>
+<text x="784.00" y="300" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">178</text>
+<text x="875.00" y="300" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">115</text>
+<text x="968.00" y="300" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">63</text>
+<text x="32.00" y="350" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="400" fill="#102644" text-anchor="start">Qwen3-4B</text>
+<rect x="295.00" y="326" width="142.27" height="34" fill="#f6bbce"/>
+<text x="366.14" y="349" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">36.2%</text>
+<rect x="437.27" y="326" width="106.12" height="34" fill="#add7fa"/>
+<text x="490.33" y="349" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">27.0%</text>
+<rect x="543.39" y="326" width="144.61" height="34" fill="#e9ecef"/>
+<text x="268.00" y="350" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">337</text>
+<text x="784.00" y="350" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">213</text>
+<text x="875.00" y="350" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">122</text>
+<text x="968.00" y="350" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">91</text>
+<text x="32.00" y="400" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="400" fill="#102644" text-anchor="start">Qwen3-8B</text>
+<rect x="295.00" y="376" width="124.32" height="34" fill="#f6bbce"/>
+<text x="357.16" y="399" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">31.6%</text>
+<rect x="419.32" y="376" width="128.33" height="34" fill="#add7fa"/>
+<text x="483.48" y="399" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">32.7%</text>
+<rect x="547.64" y="376" width="140.36" height="34" fill="#e9ecef"/>
+<text x="268.00" y="400" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">294</text>
+<text x="784.00" y="400" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">189</text>
+<text x="875.00" y="400" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">93</text>
+<text x="968.00" y="400" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="400" fill="#102644" text-anchor="end">96</text>
+<text x="32.00" y="460" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#102644" text-anchor="start">All models</text>
+<rect x="295.00" y="436" width="137.52" height="34" fill="#f6bbce"/>
+<text x="363.76" y="459" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">35.0%</text>
+<rect x="432.52" y="436" width="122.78" height="34" fill="#add7fa"/>
+<text x="493.91" y="459" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="400" fill="#102644" text-anchor="middle">31.2%</text>
+<rect x="555.31" y="436" width="132.69" height="34" fill="#e9ecef"/>
+<text x="268.00" y="460" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#102644" text-anchor="end">1,546</text>
+<text x="784.00" y="460" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#102644" text-anchor="end">1,024</text>
+<text x="875.00" y="460" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#102644" text-anchor="end">541</text>
+<text x="968.00" y="460" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#102644" text-anchor="end">483</text>
+<rect x="32.00" y="423" width="936.00" height="1" fill="#aeb8c5"/>
+</svg>
