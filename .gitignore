@@ -86,15 +86,24 @@ dist/
 *.tar
 *.tar.*
 *.tgz
-*.zip
+*.[Zz][Ii][Pp]
 *.deb
 
 # Manuscript and editorial notes stay local by default
 /paper/
 /reports/
+/[Mm]anuscript/
+/[Ss]ubmission/
+*[Oo]verleaf*/
+*_ACL_sources*/
 /scripts/build_paper.sh
 /scripts/check_revision.py
 *.tex
+*.ltx
+*.sty
+*.cls
+*.bst
+*.tikz
 *.bib
 *.pdf
 *.docx
