@@ -1,4 +1,4 @@
-"""Rebuild the two README charts from an unpacked numerics-v1 release."""
+"""Rebuild the README charts and per-model selector table from an unpacked numerics-v1 release."""
 
 import argparse
 import csv
@@ -6,10 +6,20 @@ from html import escape
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import rankdata
 
 
 INK, SUBTLE = "#102644", "#475974"
 PINK, BLUE, BOTH, NEUTRAL = "#f6bbce", "#add7fa", "#dcd6ef", "#e9ecef"
+
+
+MODELS = (
+    "Qwen2.5-0.5B-Instruct",
+    "Llama-3.2-3B-Instruct",
+    "Llama-3.1-8B-Instruct",
+    "Qwen3-4B",
+    "Qwen3-8B",
+)
 
 
 def label(x, y, value, size=20, anchor="start", *, bold=False, serif=False, color=INK):
@@ -134,14 +144,7 @@ def competition(data):
             label(295, 157, "Share of eligible errors", 18, bold=True),
         ]
     )
-    models = (
-        "Qwen2.5-0.5B-Instruct",
-        "Llama-3.2-3B-Instruct",
-        "Llama-3.1-8B-Instruct",
-        "Qwen3-4B",
-        "Qwen3-8B",
-    )
-    rows = {m.removesuffix("-Instruct"): wins(data, m) for m in models}
+    rows = {m.removesuffix("-Instruct"): wins(data, m) for m in MODELS}
     rows["All models"] = np.sum(list(rows.values()), axis=0)
     for i, (model, (n, one, full)) in enumerate(rows.items()):
         total = model == "All models"
@@ -154,6 +157,28 @@ def competition(data):
     return parts
 
 
+def selector_row(data, model):
+    """AUC pools finite candidates. Gain/loss instead compare one answer per question."""
+    arrays = []
+    for split in ("validation", "confirmation"):
+        with np.load(data / f"TriviaQA_{model}_{split}.npz") as z:
+            arrays.append((z["probe"], z["ll"], z["em"].astype(bool)))
+    probe, ll, correct = [np.concatenate(pair) for pair in zip(*arrays)]
+    valid = np.isfinite(probe)
+    labels = correct[valid]
+    positives = labels.sum()
+    u = rankdata(probe[valid])[labels].sum() - positives * (positives + 1) / 2
+    auc = u / (positives * (~labels).sum())
+    row = {"model": model, "auc": f"{auc:.3f}"}
+    greedy = correct[:, 0]
+    for name, scores in (("probe", probe), ("sum", ll)):
+        chosen = correct[np.arange(len(greedy)), scores.argmax(axis=1)]
+        row[name + "_gain"] = int((chosen & ~greedy).sum())
+        row[name + "_loss"] = int((~chosen & greedy).sum())
+        row[name + "_net"] = row[name + "_gain"] - row[name + "_loss"]
+    return row
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path, help="Directory containing numeric/ and checks/")
@@ -163,6 +188,15 @@ def main():
     for name, draw in (("paired-leads", leads), ("answer-competition", competition)):
         elements = draw(args.archive / "numeric")
         (args.output / f"{name}.svg").write_text("\n".join([*elements, "</svg>", ""]), encoding="utf-8")
+
+    summary = [selector_row(args.archive / "numeric", name) for name in MODELS]
+    with (args.output / "selectors.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=summary[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(summary)
+    for name in ("probe", "sum"):
+        print(name, "pooled | gains, losses, net:",
+              *(sum(r[f"{name}_{key}"] for r in summary) for key in ("gain", "loss", "net")))
 
     # The switching comparison uses confirmation alone, unlike the two plots.
     with (args.archive / "checks/switch.csv").open(newline="") as stream:

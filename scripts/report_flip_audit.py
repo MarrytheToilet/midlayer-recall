@@ -1,5 +1,6 @@
 """Write the exploratory foil, joint-event, boundary and switching tables."""
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -198,6 +199,10 @@ def switch_table():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=DEST)
+    DEST = parser.parse_args().out
+    DEST.mkdir(parents=True, exist_ok=True)
     joint_table()
     boundary_table()
     switch_table()

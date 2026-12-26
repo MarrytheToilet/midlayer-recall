@@ -1,60 +1,31 @@
-![Midlayer Recall — When a wrong answer leads, too](assets/midlayer-recall.png)
+<p align="center">
+  <img src="assets/midlayer-recall.png" width="100%" alt="Midlayer Recall — When a wrong answer leads, too">
+</p>
 
-# A mid-layer lead can overstate factual recall
+<p align="center">
+  <strong>Looks Can Be Deceiving: Incorrect Answers Can Mimic Signals of Factual Recall in LLMs</strong>
+</p>
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#the-paired-test">Method</a> &nbsp;·&nbsp;
+  <a href="#what-the-readout-reveals">Results</a> &nbsp;·&nbsp;
+  <a href="https://github.com/MarrytheToilet/midlayer-recall/releases/tag/numerics-v1">Scores</a> &nbsp;·&nbsp;
+  <a href="#full-reproduction">Full reproduction</a>
+</p>
 
-Ask Qwen3-8B where Chang Beer comes from and it picks *China*. Start the answer with `Th` and it completes *Thailand* with near certainty. Start with `Viet` and it completes *Vietnam* just as confidently. Either clue makes it easy to finish a country name. Only one leads to the right country.
+Ask Qwen3-8B where Chang Beer comes from and it answers **China**. A readout of its middle layers puts the start of **Thailand** ahead of China. It looks as if the model knew the answer and changed its mind.
 
-Go back one step, before the model sees either clue. A readout of its middle layers ranks `Th` above the first token of *China*. It looks as though the model recalled the fact and then abandoned it. But if *China* gains ground late, several alternatives could have ranked above it earlier.
+There is another explanation. If China rises late, several countries could have been ahead of it. To tell how much the lead says about Thailand, we need to see what happens to a plausible wrong answer on the **same question**.
 
-**How often does a plausible wrong answer take the same lead?** On eligible Qwen3-8B errors in TriviaQA, the correct token leads **39.5%** of the time. A wrong alternative leads **36.1%** of the time.
+<p align="center">
+  <a href="assets/overview.png"><img src="assets/overview.png" width="100%" alt="Qwen3-8B completes Th as Thailand and Viet as Vietnam. On the original question, Th leads China by 0.35 logits and Viet trails by 3.69. The pair contributes plus one."></a>
+</p>
 
-## A lead needs a baseline
+> **The rival matters.** On eligible Qwen3-8B errors in TriviaQA, the correct start leads **39.5%** of the time. A plausible wrong start leads **36.1%** of the time. On PopQA, the same comparison yields a much wider gap.
 
-We take the most likely starting token for each English letter and digit and let the model finish each answer. We study questions where the model's greedy answer is wrong, yet a correct answer with a different first token appears in this pool. We also need a **foil**, a plausible mistake on the same question. Among wrong answers that start differently from both the greedy answer and every correct answer, we choose the one with the highest mean token log probability.
+## Quick start
 
-At the last position of the original prompt, a ridge readout converts intermediate states to token scores. A token *leads* if its average score across the middle layers exceeds that of the eventual greedy winner. In the Chang Beer example, `Th` leads and `Viet` trails. Across questions, we count how often each alternative leads.
-
-![Qwen3-8B correct and foil lead rates are 39.5% and 36.1% on TriviaQA, versus 46.7% and 21.7% on PopQA. The lavender segment counts shared leads.](assets/paired-leads.svg)
-
-On **TriviaQA**, the correct token leads on 116 of 294 eligible errors. The foil shares 64 of those leads. That leaves 52 questions where only the correct token leads and 42 where only the foil leads. When both lead or neither does, the question contributes zero. The **excess lead rate** is therefore (52 − 42) / 294, or **3.4 percentage points**.
-
-On **PopQA**, the gap reaches **25.0 points**. About two thirds of the increase comes from the foil leading less often. Two checks show how much the gap depends on the readout and the rival we choose.
-
-- With the raw logit lens, the Qwen3-8B PopQA gap falls to **8.2 points**.
-- Holding 175 Qwen3-4B PopQA errors and a shared readout fixed, we get **22.9 points** with the original foil and **8.0** when we match the foil to the correct token by final first-token score.
-
-We interpret a gap only when the readout also distinguishes correct tokens from foils on questions the model gets right. Six of ten model–dataset pairs pass this check with the fitted readout. Only the two Qwen3 models show large PopQA gaps. A gap measures what the readout can distinguish, leaving open which errors later layers caused.
-
-## Beating one answer can still leave you second
-
-Once the model has written a candidate, a probe can use its hidden state at the last answer token to score that candidate. Suppose the probe ranks *Thailand* above *China*. It can still pick *Vietnam*.
-
-We hold the scores fixed and change only the competition. First we compare the best correct answer to the greedy error. Then we let every other answer in the same pool compete.
-
-![Across five models on TriviaQA, a correct answer beats the greedy error 1,024 times and beats every wrong answer 541 times. Other rivals erase 483 wins.](assets/answer-competition.svg)
-
-Across five models on TriviaQA, **483 of 1,024 wins disappear** when the other candidates enter. On Qwen3-8B the probe achieves a candidate-level AUC of 0.937. Always taking its top answer fixes 93 errors but replaces 202 correct answers with wrong ones.
-
-### When to keep the original answer
-
-A selector can also leave the greedy answer alone. In an exploratory analysis, we combine the probe score with summed answer log probability and switch only when a challenger clears a margin. We choose the weight and margin on 500 validation questions per model, aiming to correct as many errors as possible within the loss budget of summed log probability.
-
-| Full-pool rule | Errors fixed | Correct answers lost | Net correct |
-| --- | ---: | ---: | ---: |
-| Highest probe score | **344** | 508 | −164 |
-| Summed log probability | 89 | 20 | +69 |
-| Combined score | 298 | 184 | **+114** |
-| Combined score with a switch margin | 120 | **19** | +101 |
-
-The table pools the 1,000 confirmation questions per model across five models. The charts above use validation and confirmation together. Compared with summed log probability, the switch rule fixes **31 more errors** at a similar cost. Dropping the margin gives the highest net gain, but spoils 184 correct answers instead of 19.
-
-The same lesson applies at both stages. To interpret a lead, check how a plausible rival fares on the same question. To act on a score, let every rival compete and count the correct answers the change would displace.
-
-## Reproduce the results
-
-### Verify the scores and rebuild both charts on CPU
-
-Start with Python 3.10 or later. The [numerical release](https://github.com/MarrytheToilet/midlayer-recall/releases/tag/numerics-v1) contains per-question margins, candidate scores and a checker. After downloading the archive and installing NumPy and SciPy, the remaining steps run offline without model weights.
+Recompute the headline results from the released scores on CPU. You need Python 3.10+, NumPy and SciPy. No model weights or dataset access are required.
 
 ```bash
 git clone https://github.com/MarrytheToilet/midlayer-recall.git
@@ -62,69 +33,117 @@ cd midlayer-recall
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install 'numpy>=1.24' 'scipy>=1.10'
-
-mkdir -p outputs
-curl -sSfL --retry 3 -o outputs/numerics-v1.zip \
-  https://github.com/MarrytheToilet/midlayer-recall/releases/download/numerics-v1/midlayer-recall-numerics-v1.zip
-echo '3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d  outputs/numerics-v1.zip' | sha256sum -c -
-python -m zipfile -e outputs/numerics-v1.zip outputs/numerics-v1
-
-(cd outputs/numerics-v1 && python verify.py)
-python scripts/plot_readme.py outputs/numerics-v1 --output outputs/charts
+python scripts/reproduce.py quick
 ```
 
-The checker ends with `All numerical checks passed.` It recomputes the paired comparisons, checks the alternative foils and refits all 20 switching settings on validation before scoring confirmation. The plotting script prints the counts behind the examples and table, and writes both SVGs to `outputs/charts/`.
+The first run downloads the [6 MB numerical release](https://github.com/MarrytheToilet/midlayer-recall/releases/download/numerics-v1/midlayer-recall-numerics-v1.zip) and checks its SHA-256. Subsequent runs use the local copy. Look for `All numerical checks passed.` and three files in `outputs/quick/`.
+
+| Output | What to check |
+| :--- | :--- |
+| [`paired-leads.svg`](assets/paired-leads.svg) | Qwen3-8B excess of **+3.4** points on TriviaQA and **+25.0** on PopQA |
+| [`answer-competition.svg`](assets/answer-competition.svg) | **1,024** wins against the original error, **541** against all errors |
+| `selectors.csv` | Probe AUC, corrections, losses and net changes for all five models |
 
 <details>
-<summary><strong>Regenerate the model outputs with CUDA</strong></summary>
-
-Run the following from the repository root in a fresh checkout. The example uses Qwen3-8B for inference in FP32. Place the checkpoint with its tokenizer under `$HOME/models/Qwen3-8B`. The original data preparation also uses the Qwen2.5-7B-Instruct and Qwen2.5-0.5B-Instruct tokenizers in the corresponding directories. The preparation scripts download pinned dataset versions and refuse to overwrite frozen splits.
+<summary>Run offline from a downloaded ZIP</summary>
 
 ```bash
-python -m pip install -e '.[publication,test]'
-export PYTHONPATH=src:scripts
-export OPENBLAS_NUM_THREADS=1
-python -m pytest -q
-
-models="$HOME/models"
-python scripts/prepare_data.py --download \
-  --revision 0f7faf33a3908546c6fd5b73a660e0f8ff173c2f \
-  --model "$models/Qwen2.5-7B-Instruct" --output data/triviaqa
-python scripts/prepare_popqa_pairs.py --model "$models/Qwen2.5-0.5B-Instruct"
-python scripts/prepare_flip_supp_data.py
+python scripts/reproduce.py quick --archive /path/to/midlayer-recall-numerics-v1.zip
 ```
 
-Generate the branches, fit each readout on 500 discovery questions and trace the held-out questions. The two analysis commands report the excess as a fraction in the `H6.excess` field. Multiply by 100 for percentage points.
-
-```bash
-model=Qwen3-8B
-trivia=configs/flip_protocol_20261203.json
-pop=configs/flip_popqa_protocol_20261203.json
-splits=discovery,validation,confirmation
-
-python scripts/run_flip.py --protocol "$trivia" --model "$models/$model" \
-  --output "outputs/flip/$model" --splits "$splits"
-python scripts/run_flip.py --protocol "$pop" --model "$models/$model" \
-  --output "outputs/flip_popqa/$model" --splits "$splits"
-
-python scripts/analyze_flip_confirm.py --protocol "$trivia" \
-  --runs "outputs/flip/$model" --split validation,confirmation \
-  --output "outputs/$model-trivia.json"
-python scripts/analyze_flip_popqa.py --protocol "$pop" \
-  --runs "outputs/flip_popqa/$model" --split validation,confirmation \
-  --output "outputs/$model-pop.json"
-```
-
-For the answer probe, generate a separate training pool on 2,000 additional TriviaQA questions. The probe reuses the evaluation pools from the first experiment.
-
-```bash
-probe="outputs/flip_supp/$model"
-python scripts/run_flip.py --protocol configs/flip_supp_protocol_20261203.json \
-  --model "$models/$model" --output "$probe" --stages pools --pool-splits probe_train
-python scripts/run_flip_probe.py --model "$models/$model" \
-  --train "$probe" --test "outputs/flip/$model"
-```
-
-The probe writes `probe_results.json` and `probe_test_scores.npz` under `$probe`. To cover all five models, repeat the inference and probe steps with the other checkpoint names in the [experiment protocol](configs/flip_protocol_20261203.json). Reuse the same frozen question splits.
+The checker uses the repository's own code to verify the paired estimates, alternative rivals and 20 validation-selected switching settings. The ZIP contains numerical scores. Rebuilding the layer trajectories and hidden-state projections requires the [model runs](docs/reproduction.md).
 
 </details>
+
+## The paired test
+
+1. **Find two alternatives.** For each English letter and digit, let the model complete a branch from its most probable token starting with that character. Rank completions by mean token log probability. Keep errors where the top correct answer starts differently from the greedy answer and a plausible mistake starts differently from both. The highest-ranked such mistake is the *foil*. For Chang Beer it is Vietnam.
+2. **Return to the original question.** Before supplying any answer text, apply a ridge readout at the last prompt position. Compare both starts with the same eventual greedy choice. A start *leads* when its average logit margin is positive across blocks at relative depths from 40% up to, but excluding, 70%. For Qwen3-8B these are blocks 15–25.
+3. **Count disagreements.** If only the correct start leads, add one. If only the foil leads, subtract one. Both and neither contribute zero. Divide by **all eligible errors** to obtain the excess lead rate.
+
+For Qwen3-8B on TriviaQA, 64 of the 116 correct leads are shared. Only the correct start leads on 52 questions and only the foil leads on 42. That gives **(52 − 42) / 294 = 3.4 percentage points**. Those ten extra leads are a difference between counts. They do not identify ten facts the model recalled.
+
+## What the readout reveals
+
+<p align="center">
+  <a href="assets/lead-rates.png"><img src="assets/lead-rates.png" width="100%" alt="Correct and foil lead rates by transformer block. They track closely on Qwen3-8B TriviaQA and Llama-3.2-3B PopQA, and separate on both Qwen3 models on PopQA."></a>
+  <br>
+  <sub>Each point tests one block. The paired test averages each question’s margin across the shaded blocks before checking its sign.</sub>
+</p>
+
+| Qwen3-8B | Eligible errors | Correct leads | Foil leads | Excess |
+| :--- | ---: | ---: | ---: | ---: |
+| TriviaQA | 294 | 39.5% | 36.1% | **+3.4 pp** |
+| PopQA | 184 | 46.7% | 21.7% | **+25.0 pp** |
+
+**Fewer foil leads account for two thirds of the increase.** The correct rate rises by 7.2 points while the foil rate falls by 14.4. The size of the gap depends on how we score and choose the alternatives. With the raw readout, the Qwen3-8B PopQA excess falls to 8.2 points. On 175 fixed Qwen3-4B PopQA errors with a shared readout, matching foils by final first-token score reduces the excess from 22.9 to 8.0 points.
+
+We first check whether the readout distinguishes correct starts from foils on questions the model answers correctly. Six of ten model–dataset pairs pass this check. Only the two Qwen3 models pass on both datasets. A lead alone cannot establish that the model recalled a fact and later suppressed it.
+
+## Recognizing an answer and choosing one
+
+<p align="center">
+  <a href="assets/hidden-states.png"><img src="assets/hidden-states.png" width="100%" alt="Qwen3-8B at block 22. The correct answer beats its foil in 61.1% of projected pairs at the first token and 88.9% at the last. The right panels summarize five models across seven depths."></a>
+  <br>
+  <sub>Each dot pairs two answers to one question. Above the diagonal, the correct answer scores higher. The last panel shows the change in win rate in percentage points.</sub>
+</p>
+
+On the Chang Beer question, the probe scores Thailand above Vietnam after reading both answers. Yet it ranks **China first, Thailand second and Vietnam twelfth** out of 36 candidates. The user still gets China.
+
+To isolate the role of competition, we keep every probe score fixed. Across five models on TriviaQA, the best correct candidate beats the original error **1,024** times. Another wrong answer already ranks higher in **483** of those cases.
+
+![Probe wins against one rival and the full pool, with per-model counts. Of 1,546 eligible errors, 541 are corrected.](assets/answer-competition.svg)
+
+### What users gain and lose
+
+Always returning the probe's favorite answer reduces accuracy in every tested model. Of the **802** correct defaults it overturns, **704** had a correct candidate that beat the designated foil.
+
+| Model | Probe AUC | Fixed | Spoiled | Probe net | Sum log-prob. net |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5-0.5B | 0.889 | 78 | 107 | −29 | +44 |
+| Llama-3.2-3B | 0.953 | 133 | 192 | −59 | +25 |
+| Llama-3.1-8B | 0.971 | 115 | 170 | −55 | +30 |
+| Qwen3-4B | 0.938 | 122 | 131 | −9 | +6 |
+| Qwen3-8B | 0.937 | 93 | 202 | −109 | +11 |
+| **All five** | — | **541** | **802** | **−261** | **+116** |
+
+Counts compare complete answers with greedy decoding on 1,500 TriviaQA questions per model. Only 1,546 of the 4,116 greedy errors had a correct candidate available. Summed log probability improves exact match, with 96 of its 116 net gains coming from shorter replacements.
+
+<details>
+<summary>Exploratory result · When should the system keep its original answer?</summary>
+
+We combine the probe and summed log probability, then require a challenger to clear a margin before replacing the original answer. We tune the weight and margin on 500 validation questions per model and report the 1,000 confirmation questions per model below. These questions also contributed to the pooled analysis above.
+
+| Full-pool rule | Fixed | Spoiled | Net |
+| :--- | ---: | ---: | ---: |
+| Probe | 344 | 508 | −164 |
+| Summed log probability | 89 | 20 | +69 |
+| Combined score | 298 | 184 | +114 |
+| Combined score with a margin | 120 | 19 | +101 |
+
+The margin protects more correct defaults but passes up some repairs. An equally tuned likelihood-only policy would help isolate how much the hidden states add.
+
+</details>
+
+## Full reproduction
+
+For the five-model run, use a fresh checkout with CUDA, local checkpoints, the DoLa implementation and a TeX installation. The [setup and stage guide](docs/reproduction.md) lists the exact inputs, commands and outputs.
+
+```bash
+# Print all stages without loading a model or downloading data.
+python scripts/reproduce.py full --dry-run
+
+# After setting up the dependencies and checkpoints
+python -m pip install -e '.[publication,test]'
+python scripts/reproduce.py full --models-dir "$HOME/models"
+```
+
+| Stage | Entry point | Output |
+| :--- | :--- | :--- |
+| Freeze questions | `full --stage prepare` | TriviaQA and PopQA splits, probe training questions |
+| Validate implementation | `full --stage d0` | 24 question checks and a batch comparison |
+| Run five models | `full --stage infer` | Branches, fitted readouts, traces, probes, hidden states and DoLa |
+| Vary the foil | `full --stage foils` | Shared and raw readouts on fixed Qwen3-4B questions |
+| Aggregate results | `full --stage analyze` | Reports, tables, figures and numerical archive |
+
+Append the stage arguments to `python scripts/reproduce.py`. The frozen protocols specify the [TriviaQA](configs/flip_protocol_20261203.json), [PopQA](configs/flip_popqa_protocol_20261203.json) and [answer selection](configs/flip_supp_protocol_20261203.json) experiments.

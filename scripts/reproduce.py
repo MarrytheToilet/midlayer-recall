@@ -1,0 +1,324 @@
+"""Check the published scores on CPU or run the frozen experiments from checkpoints."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+TRIVIA = "configs/flip_protocol_20261203.json"
+POP = "configs/flip_popqa_protocol_20261203.json"
+SUPP = "configs/flip_supp_protocol_20261203.json"
+MODELS = [
+    Path(p).name for p in json.loads((ROOT / TRIVIA).read_text())["models"].values()
+]
+REVISION = "0f7faf33a3908546c6fd5b73a660e0f8ff173c2f"
+ARCHIVE = "midlayer-recall-numerics-v1.zip"
+URL = f"https://github.com/MarrytheToilet/midlayer-recall/releases/download/numerics-v1/{ARCHIVE}"
+DIGEST = "3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d"
+AUDIT = Path("outputs/flip_camera_revision/robustness")
+STAGES = ("prepare", "d0", "infer", "foils", "analyze")
+
+
+def fetch_scores(archive):
+    """Only cache a complete, verified download. Never run code from the ZIP."""
+    if archive is not None:
+        data = archive.read_bytes()
+    else:
+        cache = ROOT / "outputs" / ARCHIVE
+        if cache.is_file():
+            return fetch_scores(cache)
+        with urllib.request.urlopen(URL, timeout=90) as response:
+            data = response.read()
+    if hashlib.sha256(data).hexdigest() != DIGEST:
+        raise ValueError(
+            "Unexpected numerics-v1 SHA-256. Check the release or use --archive."
+        )
+    if archive is None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(data)
+        return cache
+    return archive
+
+
+def run(script, *args, cwd=ROOT, stdout=None, dry=False):
+    cmd = [sys.executable, str(ROOT / "scripts" / f"{script}.py"), *map(str, args)]
+    print("+", shlex.join(cmd), f"> {stdout}" if stdout else "", flush=True)
+    if dry:
+        return
+    env = dict(
+        os.environ,
+        PYTHONPATH=os.pathsep.join(str(ROOT / p) for p in ("src", "scripts", ".")),
+        OPENBLAS_NUM_THREADS="1",
+        MKL_NUM_THREADS="1",
+        OMP_NUM_THREADS="1",
+    )
+    # Several checks use assertions, including those in the release verifier.
+    env.pop("PYTHONOPTIMIZE", None)
+    if stdout:
+        with stdout.open("w", encoding="utf-8") as stream:
+            subprocess.run(cmd, cwd=cwd, env=env, check=True, stdout=stream)
+    else:
+        subprocess.run(cmd, cwd=cwd, env=env, check=True)
+
+
+def render_scores(archive, out, *, verify):
+    out = out.resolve()
+    with tempfile.TemporaryDirectory() as work, ZipFile(archive) as z:
+        for member in z.namelist():
+            if member.startswith(("numeric/", "checks/")):
+                z.extract(member, work)
+        if verify:
+            run("verify_flip_supplement", cwd=work)
+        run("plot_readme", work, "--output", out)
+    print("Rebuilt charts and selectors.csv in", out)
+
+
+def full(args):
+    models = args.models_dir.expanduser().resolve()
+    stages = STAGES if args.stage == "all" else [args.stage]
+    dry = args.dry_run
+    dola = args.dola_impl.expanduser().resolve()
+    if "infer" in stages and not dry and not dola.is_file():
+        raise ValueError(
+            f"Missing DoLa implementation at {dola}. See docs/reproduction.md."
+        )
+
+    def call(*cmd, **kwargs):
+        run(*cmd, dry=dry, **kwargs)
+
+    if "prepare" in stages:
+        if not dry:
+            for path in (
+                "data/triviaqa/manifest.json",
+                "data/popqa/frozen_v2",
+                "data/flip_supp",
+            ):
+                if (ROOT / path).exists():
+                    raise ValueError(
+                        f"Found {path}. Keep frozen inputs and resume with --stage d0."
+                    )
+        call(
+            "prepare_data",
+            "--download",
+            "--revision",
+            REVISION,
+            "--model",
+            models / "Qwen2.5-7B-Instruct",
+        )
+        call("prepare_popqa_pairs", "--model", models / "Qwen2.5-0.5B-Instruct")
+        call("prepare_flip_supp_data")
+
+    if "d0" in stages:
+        checkpoint = models / "Qwen2.5-0.5B-Instruct"
+        call(
+            "check_environment",
+            "--model",
+            checkpoint,
+            "--data",
+            "data/triviaqa/d0.jsonl",
+        )
+        call(
+            "run_d0",
+            "--model",
+            checkpoint,
+            "--data-manifest",
+            "data/triviaqa/manifest.json",
+            "--device",
+            args.d0_device,
+            "--check-batch",
+            "--output",
+            "outputs/reproduction/d0",
+        )
+
+    trivia = [Path("outputs/flip") / m for m in MODELS]
+    popqa = [Path("outputs/flip_popqa") / m for m in MODELS]
+    probes = [Path("outputs/flip_supp") / m for m in MODELS]
+    if "infer" in stages:
+        for name, tr, pop, probe in zip(MODELS, trivia, popqa, probes):
+            if args.model and args.model != name:
+                continue
+            model = models / name
+            for protocol, out in ((TRIVIA, tr), (POP, pop)):
+                call(
+                    "run_flip",
+                    "--protocol",
+                    protocol,
+                    "--model",
+                    model,
+                    "--output",
+                    out,
+                    "--splits",
+                    "discovery,validation,confirmation",
+                )
+            call(
+                "run_flip",
+                "--protocol",
+                SUPP,
+                "--model",
+                model,
+                "--output",
+                probe,
+                "--stages",
+                "pools",
+                "--pool-splits",
+                "probe_train",
+            )
+            call("run_flip_probe", "--model", model, "--train", probe, "--test", tr)
+            call(
+                "extract_flip_states",
+                "--model",
+                model,
+                "--train",
+                probe,
+                "--test",
+                tr,
+                "--out",
+                probe,
+            )
+            call(
+                "run_flip_dola",
+                "--model",
+                model,
+                "--test",
+                tr,
+                "--output",
+                probe,
+                "--dola-impl",
+                dola,
+            )
+
+    if "foils" in stages:
+        checkpoint = models / "Qwen3-4B"
+        for group in ("discovery", "flip", "control"):
+            call(
+                "collect_flip_prompt_states",
+                "--model",
+                checkpoint,
+                "--target",
+                AUDIT,
+                "--section",
+                group,
+            )
+        call("audit_flip_foils", "--model", checkpoint, "--stage", "full")
+
+    if "analyze" in stages:
+        out = Path("outputs/reproduction")
+        if not dry:
+            (ROOT / out).mkdir(exist_ok=True, parents=True)
+            (ROOT / AUDIT).mkdir(exist_ok=True, parents=True)
+            if not (ROOT / AUDIT / "full_items.csv").is_file():
+                raise ValueError(
+                    "Missing foil scores. Run --stage foils before --stage analyze."
+                )
+        call(
+            "analyze_flip_popqa",
+            "--protocol",
+            POP,
+            "--runs",
+            *popqa,
+            "--output",
+            out / "popqa.json",
+        )
+        call(
+            "report_flip",
+            "--protocol",
+            TRIVIA,
+            "--runs",
+            *trivia,
+            "--popqa-runs",
+            *popqa,
+            "--supp-runs",
+            *probes,
+            "--popqa-report",
+            out / "popqa.json",
+            "--paper",
+            out,
+            "--report",
+            "reports/flip_confirm.json",
+        )
+        call(
+            "analyze_flip_sensitivity",
+            "--parent",
+            TRIVIA,
+            "--runs",
+            *trivia,
+            "--popqa",
+            POP,
+            "--popqa-runs",
+            *popqa,
+            "--bands",
+            "0.30:0.60,0.35:0.65,0.45:0.75,0.50:0.80",
+            "--report",
+            out / "sensitivity.json",
+        )
+        call(
+            "summarize_flip_overlap", stdout=ROOT / AUDIT.parent / "paired_overlap.csv"
+        )
+        call("audit_flip_choices")
+        call("audit_flip_switch", "tune")
+        call("audit_flip_switch", "evaluate")
+        call("report_flip_audit", "--out", out / "tables")
+        if not dry:
+            shutil.copyfile(ROOT / "docs/robustness.md", ROOT / AUDIT / "design.md")
+        call("build_flip_supplement", "--numerics-only")
+        if not dry:
+            # New runs may have different scores. Only quick checks published totals.
+            render_scores(ROOT / AUDIT.parent / ARCHIVE, ROOT / out, verify=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    fast = commands.add_parser(
+        "quick", help="Verify the published release and redraw two SVGs"
+    )
+    fast.add_argument(
+        "--archive", type=Path, help="Use an existing numerics-v1 ZIP offline"
+    )
+    fast.add_argument("--out", type=Path, default=ROOT / "outputs/quick")
+    slow = commands.add_parser(
+        "full", help="Run all five models or one stage at a time"
+    )
+    slow.add_argument("--stage", choices=("all", *STAGES), default="all")
+    slow.add_argument("--models-dir", type=Path, default=Path.home() / "models")
+    slow.add_argument(
+        "--dola-impl",
+        type=Path,
+        default=ROOT / "outputs/dola/custom_generate/generate.py",
+    )
+    slow.add_argument("--d0-device", default="cuda:0", choices=("cuda:0", "cpu"))
+    slow.add_argument(
+        "--model", choices=MODELS, help="Restrict --stage infer to one checkpoint"
+    )
+    slow.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the plan without writing or loading models",
+    )
+    args = parser.parse_args()
+    try:
+        if args.command == "quick":
+            render_scores(fetch_scores(args.archive), args.out, verify=True)
+        else:
+            if args.model and args.stage != "infer":
+                parser.error(
+                    "--model requires --stage infer. The pooled analysis needs all five models."
+                )
+            full(args)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(exc.returncode) from exc
+
+
+if __name__ == "__main__":
+    main()
