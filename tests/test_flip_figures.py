@@ -69,29 +69,27 @@ def test_renderer_rejects_colliding_labels(tmp_path):
 
 def test_overview_is_vector_with_selectable_labels(tmp_path):
     import fitz
-    from trace_qa.flip_figures import plot_overview
-
-    path = tmp_path / "overview.pdf"
+    from trace_qa.flip_figures import render_figures
     from trace_qa.flip_overview import EXAMPLE, TOKENS
+
+    path = tmp_path / "flip_overview.pdf"
 
     candidates = [{"answer_token_ids": ids, "em": int(role == "correct"), "text": "".join(parts),
                    "sources": [{"kind": "greedy" if role == "winner" else "char36"}]}
                   for role, (parts, ids) in TOKENS.items()]
     pool = {"question_id": EXAMPLE, "question": "Chang Beer originates from which country?",
             "candidates": candidates}
-    trace = {"question_id": EXAMPLE, "group": "flip", "lens_cw": [2] * 36, "lens_wf": [3] * 36,
+    # A minority of large positive margins wins the band mean. Outside the
+    # band the signs reverse, so either counting blocks or using all 36 fails.
+    trace = {"question_id": EXAMPLE, "group": "flip",
+             "lens_cw": [-2] * 14 + [4] * 4 + [-1] * 7 + [-2] * 11,
+             "lens_wf": [-3] * 14 + [3] * 11 + [-3] * 11,
              **{role: ids[0] for role, (_, ids) in TOKENS.items()}}
     for filename, row in [("pools", pool), ("trace", trace)]:
         (tmp_path / f"{filename}_confirmation.jsonl").write_text(json.dumps(row))
-    with (tmp_path / "trace_confirmation.jsonl").open("a") as file:
-        for _ in range(3):
-            file.write("\n" + json.dumps(dict(trace, lens_cw=[-1] * 36)))
-    r = {"model": "Qwen3-8B", "run": tmp_path, "mid_layers": list(range(14, 25)),
-         "split": "confirmation", "n_flip": 4, "H6": {"excess": .25},
-         "H2": {"mean": 1.}, "H3": {"mean": .25},
-         "holm": {"H2": .01, "H3": .01}}
-    pop = dict(r, holm={"H2": .01, "H3": 1.}, H3={"mean": 4.})
-    plot_overview(path, [r], [pop])
+    r = {"model": "Qwen3-8B", "run": tmp_path, "mid_layers": list(range(14, 25))}
+    render_figures([r], [], {}, tmp_path)
+    assert not (tmp_path / "flip_leads.pdf").exists()
     assert path.with_suffix(".tex").is_file()
     with fitz.open(path) as pdf:
         page = pdf[0]
@@ -99,10 +97,12 @@ def test_overview_is_vector_with_selectable_labels(tmp_path):
         assert len(page.get_drawings()) >= 10
         text = page.get_text()
         assert "Suppression" not in text and "Weak retrieval" not in text
+        assert "PopQA" not in text and "Excess (pp)" not in text
+        assert "di=+1" in "".join(text.split())
         assert all("NimbusRomNo9L" in font[3] or font[3].split("+")[-1].startswith("CM")
                    for font in page.get_fonts())
-        for name in ("Frozen Qwen3-8B", "Last prompt position", "Fitted lens", "China", "Viet", "Th",
-                     "Correct only", "Sole leads", "Middle layers", "Both lead", "Excess (pp)"):
+        for name in ("Qwen3-8B", "Last prompt position", "Attention", "MLP", "Fitted lens", "China",
+                     "Viet", "Th", "Middle layers", "Correct only", "Foil only", "Both lead", "Neither leads"):
             assert name in text
 
 

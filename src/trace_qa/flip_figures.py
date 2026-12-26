@@ -121,9 +121,10 @@ def render_figures(results, popqa, state_paths, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     names = {r["model"] for r in results}
-    if REF in names and any(r["model"] == REF for r in popqa):
-        plot_overview(out / "flip_overview.pdf", results, popqa)
-        plot_leads(results, popqa, out / "flip_leads.pdf")
+    if REF in names:
+        plot_overview(out / "flip_overview.pdf", results)
+        if any(r["model"] == REF for r in popqa):
+            plot_leads(results, popqa, out / "flip_leads.pdf")
     if REF in names and names <= state_paths.keys():
         config = Path(__file__).resolve().parents[2] / "configs/flip_supp_protocol_20261203.json"
         depths = json.loads(config.read_text())["probe"]["layer_depths"]
