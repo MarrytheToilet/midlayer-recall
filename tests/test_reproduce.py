@@ -1,6 +1,7 @@
 """Small, offline tests of the public reproduction commands."""
 
 from pathlib import Path
+import socket
 import subprocess
 import sys
 
@@ -11,6 +12,19 @@ from scripts import reproduce
 from scripts.plot_readme import selector_row
 
 
+@pytest.fixture(autouse=True)
+def block_network(monkeypatch):
+    def fail(*args, **kwargs):
+        pytest.fail("Score verification must work offline")
+
+    monkeypatch.setattr(socket, "create_connection", fail)
+
+
+def test_published_archive_is_in_the_checkout():
+    path = reproduce.ROOT / "scores" / reproduce.ARCHIVE
+    assert reproduce.fetch_scores(None) == path
+
+
 def test_quick_rejects_unverified_input(tmp_path):
     archive = tmp_path / "scores.zip"
     archive.write_bytes(b"partial download")
@@ -18,18 +32,27 @@ def test_quick_rejects_unverified_input(tmp_path):
         reproduce.fetch_scores(archive)
 
 
-def test_cached_archive_needs_no_network(tmp_path, monkeypatch):
+def test_lookup_order_and_integrity(tmp_path, monkeypatch):
     monkeypatch.setattr(reproduce, "ROOT", tmp_path)
-    path = tmp_path / "outputs" / reproduce.ARCHIVE
-    path.parent.mkdir()
-    path.write_bytes(b"scores")
     monkeypatch.setattr(
         reproduce, "DIGEST", reproduce.hashlib.sha256(b"scores").hexdigest()
     )
-    monkeypatch.setattr(
-        reproduce.urllib.request, "urlopen", lambda *a, **k: pytest.fail("network")
-    )
-    assert reproduce.fetch_scores(None) == path
+    cached = tmp_path / "outputs" / reproduce.ARCHIVE
+    bundled = tmp_path / "scores" / reproduce.ARCHIVE
+    explicit = tmp_path / "copy.zip"
+    with pytest.raises(FileNotFoundError, match="--archive"):
+        reproduce.fetch_scores(None)
+    cached.parent.mkdir()
+    cached.write_bytes(b"scores")
+    assert reproduce.fetch_scores(None) == cached
+    bundled.parent.mkdir()
+    bundled.write_bytes(b"scores")
+    assert reproduce.fetch_scores(None) == bundled
+    bundled.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="SHA-256"):
+        reproduce.fetch_scores(None)
+    explicit.write_bytes(b"scores")
+    assert reproduce.fetch_scores(explicit) == explicit
 
 
 def test_selector_table_uses_tie_aware_auc_and_counts_correct_defaults(tmp_path):

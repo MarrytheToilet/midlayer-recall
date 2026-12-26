@@ -4,7 +4,7 @@ Run the commands from the repository root in Bash. Use **quick** to check the pu
 
 ## Check the released scores on CPU
 
-Use Python 3.10 or newer. The following works in a fresh virtual environment.
+Extract the full repository ZIP, including the [score archive](../scores/midlayer-recall-numerics-v1.zip). Leave the inner ZIP intact. From the repository root, use Python 3.10 or newer in a fresh virtual environment.
 
 ```bash
 python -m venv .venv
@@ -13,7 +13,7 @@ python -m pip install 'numpy>=1.24' 'scipy>=1.10'
 python scripts/reproduce.py quick
 ```
 
-The first run caches [numerics-v1](https://github.com/MarrytheToilet/midlayer-recall/releases/tag/numerics-v1) at `outputs/midlayer-recall-numerics-v1.zip`. To use an existing file offline or change the output directory, run
+After dependency installation, even the first run works offline. The runner reads `scores/midlayer-recall-numerics-v1.zip` from the checkout. If that file is missing, it also checks for a copy cached by older versions in `outputs/`. To override both paths or choose a different output directory, run
 
 ```bash
 python scripts/reproduce.py quick \
@@ -21,7 +21,7 @@ python scripts/reproduce.py quick \
     --out outputs/quick
 ```
 
-Both paths check SHA-256 `3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d`. If verification fails, check that you have the original release ZIP. Repacking the files changes the digest. The runner reads `numeric/` and `checks/` from the archive and executes the scripts in this checkout.
+Every path checks SHA-256 `3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d`. If verification fails, restore the original score ZIP. Repacking the files changes the digest. The runner reads `numeric/` and `checks/` from the archive and executes the scripts in this checkout.
 
 Look for `All numerical checks passed.` in the log. The two SVGs in `outputs/quick/` visualize the paired counts and the effect of adding rivals. The CSV reports candidate AUC and answer-level gains and losses relative to greedy decoding. Compare the outputs with the [README results](../README.md#what-the-readout-reveals).
 
@@ -134,6 +134,6 @@ Use `python scripts/reproduce.py full --help` for the supported names. The final
 - `reports/flip_confirm.json` and `outputs/reproduction/popqa.json` contain the benchmark estimates. `outputs/reproduction/sensitivity.json` records the depth checks.
 - `outputs/reproduction/tables/`, `generated/` and `figures/` under the same output root contain the generated tables, values and figures. The README uses static PNG exports for the overview, depth profiles and hidden states. The presentation of the regenerated figures can differ.
 - `outputs/reproduction/paired-leads.svg`, `answer-competition.svg` and `selectors.csv` summarize your new scores. Compare them to `outputs/quick/` from the published release.
-- `outputs/flip_camera_revision/midlayer-recall-numerics-v1.zip` contains the locally rebuilt numerical supplement. Each analysis replaces this file. The cached download used by `quick` lives separately in `outputs/`.
+- `outputs/flip_camera_revision/midlayer-recall-numerics-v1.zip` contains the locally rebuilt numerical supplement. Each analysis replaces this file and leaves the published copy in `scores/` untouched.
 
 A new run may differ with checkpoint revisions, tokenizer versions, hardware and library versions. Only `quick` checks against the published numerical targets.

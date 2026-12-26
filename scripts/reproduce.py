@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,30 +21,28 @@ MODELS = [
 ]
 REVISION = "0f7faf33a3908546c6fd5b73a660e0f8ff173c2f"
 ARCHIVE = "midlayer-recall-numerics-v1.zip"
-URL = f"https://github.com/MarrytheToilet/midlayer-recall/releases/download/numerics-v1/{ARCHIVE}"
 DIGEST = "3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d"
 AUDIT = Path("outputs/flip_camera_revision/robustness")
 STAGES = ("prepare", "d0", "infer", "foils", "analyze")
 
 
 def fetch_scores(archive):
-    """Only cache a complete, verified download. Never run code from the ZIP."""
-    if archive is not None:
-        data = archive.read_bytes()
-    else:
-        cache = ROOT / "outputs" / ARCHIVE
-        if cache.is_file():
-            return fetch_scores(cache)
-        with urllib.request.urlopen(URL, timeout=90) as response:
-            data = response.read()
-    if hashlib.sha256(data).hexdigest() != DIGEST:
-        raise ValueError(
-            "Unexpected numerics-v1 SHA-256. Check the release or use --archive."
-        )
+    """Resolve and verify the published scores without contacting a release server."""
     if archive is None:
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_bytes(data)
-        return cache
+        archive = ROOT / "scores" / ARCHIVE
+        if not archive.is_file():
+            # Older checkouts cached a copy under outputs/.
+            archive = ROOT / "outputs" / ARCHIVE
+            if not archive.is_file():
+                raise FileNotFoundError(
+                    f"Missing scores/{ARCHIVE}. Extract the complete repository ZIP "
+                    "or pass --archive with a copy of the numerics-v1 ZIP."
+                )
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != DIGEST:
+        raise ValueError(
+            f"Unexpected numerics-v1 SHA-256 for {archive}. "
+            "Restore the original ZIP or supply it with --archive."
+        )
     return archive
 
 
@@ -279,10 +276,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     fast = commands.add_parser(
-        "quick", help="Verify the published release and redraw two SVGs"
+        "quick", help="Verify the bundled scores offline and redraw two SVGs"
     )
     fast.add_argument(
-        "--archive", type=Path, help="Use an existing numerics-v1 ZIP offline"
+        "--archive", type=Path, help=f"Use another copy of scores/{ARCHIVE}"
     )
     fast.add_argument("--out", type=Path, default=ROOT / "outputs/quick")
     slow = commands.add_parser(

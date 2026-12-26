@@ -87,6 +87,8 @@ dist/
 *.tar.*
 *.tgz
 *.[Zz][Ii][Pp]
+# Only the published score bundle belongs in a source checkout.
+!/scores/midlayer-recall-numerics-v1.zip
 *.deb
 
 # Manuscript and editorial notes stay local by default

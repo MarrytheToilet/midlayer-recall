@@ -9,7 +9,7 @@
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#the-paired-test">Method</a> &nbsp;·&nbsp;
   <a href="#what-the-readout-reveals">Results</a> &nbsp;·&nbsp;
-  <a href="https://github.com/MarrytheToilet/midlayer-recall/releases/tag/numerics-v1">Scores</a> &nbsp;·&nbsp;
+  <a href="scores/">Scores</a> &nbsp;·&nbsp;
   <a href="#full-reproduction">Full reproduction</a>
 </p>
 
@@ -25,7 +25,7 @@ There is another explanation. If China rises late, several countries could have 
 
 ## Quick start
 
-Recompute the headline results from the released scores on CPU. Run these commands from the repository root with Python 3.10 or newer. No model weights or dataset access are required.
+Download and extract the **entire repository**. The [6 MB score archive](scores/midlayer-recall-numerics-v1.zip) is included. Leave it zipped inside `scores/`. Run these commands from the repository root with Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
@@ -34,7 +34,7 @@ python -m pip install 'numpy>=1.24' 'scipy>=1.10'
 python scripts/reproduce.py quick
 ```
 
-The first run downloads the [6 MB numerical release](https://github.com/MarrytheToilet/midlayer-recall/releases/download/numerics-v1/midlayer-recall-numerics-v1.zip) and checks its SHA-256. Subsequent runs use the local copy. Look for `All numerical checks passed.` and three files in `outputs/quick/`.
+Once NumPy and SciPy are installed, `quick` runs offline on CPU. It verifies the archive's SHA-256 and recomputes the results without model weights or dataset access. Look for `All numerical checks passed.` and three files in `outputs/quick/`.
 
 | Output | What to check |
 | :--- | :--- |
@@ -43,7 +43,7 @@ The first run downloads the [6 MB numerical release](https://github.com/Marrythe
 | `selectors.csv` | Probe AUC, corrections, losses and net changes for all five models |
 
 <details>
-<summary>Run offline from a downloaded ZIP</summary>
+<summary>Use a separate copy of the score archive</summary>
 
 ```bash
 python scripts/reproduce.py quick --archive /path/to/midlayer-recall-numerics-v1.zip
