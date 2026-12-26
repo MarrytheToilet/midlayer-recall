@@ -25,11 +25,9 @@ There is another explanation. If China rises late, several countries could have 
 
 ## Quick start
 
-Recompute the headline results from the released scores on CPU. You need Python 3.10+, NumPy and SciPy. No model weights or dataset access are required.
+Recompute the headline results from the released scores on CPU. Run these commands from the repository root with Python 3.10 or newer. No model weights or dataset access are required.
 
 ```bash
-git clone https://github.com/MarrytheToilet/midlayer-recall.git
-cd midlayer-recall
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install 'numpy>=1.24' 'scipy>=1.10'
