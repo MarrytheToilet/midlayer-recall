@@ -1,8 +1,11 @@
 """Check the published scores on CPU or run the frozen experiments from checkpoints."""
 
 import argparse
+import csv
 import hashlib
+from itertools import zip_longest
 import json
+import math
 import os
 from pathlib import Path
 import shlex
@@ -22,6 +25,8 @@ MODELS = [
 REVISION = "0f7faf33a3908546c6fd5b73a660e0f8ff173c2f"
 ARCHIVE = "midlayer-recall-numerics-v1.zip"
 DIGEST = "3fec8b944034acf93215748088ed6d37919aff940ce1818d57e71628055d913d"
+PEAK_ARCHIVE = "popqa-peaks-v1.zip"
+PEAK_DIGEST = "23d1a20911830ac55fca0fd00c15c1527a8954558a03ecd04fbf65f2c2e23936"
 AUDIT = Path("outputs/flip_camera_revision/robustness")
 STAGES = ("prepare", "d0", "infer", "foils", "analyze")
 
@@ -77,6 +82,72 @@ def render_scores(archive, out, *, verify):
             run("verify_flip_supplement", cwd=work)
         run("plot_readme", work, "--output", out)
     print("Rebuilt charts and selectors.csv in", out)
+
+
+def compare_tables(expected, actual):
+    """Compare numeric fields with a tolerance for library-dependent rounding."""
+
+    def equal(a, b):
+        if a == b:
+            return True
+        try:
+            return math.isclose(float(a), float(b), abs_tol=1e-5, rel_tol=1e-9)
+        except ValueError:
+            return False
+
+    with expected.open(newline="") as a, actual.open(newline="") as b:
+        for line, (ref, row) in enumerate(zip_longest(csv.reader(a), csv.reader(b)), 1):
+            if (
+                not ref
+                or not row
+                or len(ref) != len(row)
+                or not all(map(equal, ref, row))
+            ):
+                raise ValueError(
+                    f"{actual.name} differs from the release on line {line}"
+                )
+
+
+def check_peaks(archive, out):
+    """Recompute the main eight-rival contrasts and strength figure from counts."""
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != PEAK_DIGEST:
+        raise ValueError(
+            f"Unexpected SHA-256 for {archive}. Restore scores/{PEAK_ARCHIVE}."
+        )
+    with tempfile.TemporaryDirectory() as work, ZipFile(archive) as z:
+        root = Path(work)
+        reference = root / "expected"
+        z.extract("counts.csv", root)
+        tables = [
+            Path(z.extract(name, reference))
+            for name in ("comparisons.csv", "strength.csv")
+        ]
+        run("popqa_peak_counts", root)
+        for table in tables:
+            compare_tables(table, root / table.name)
+        out.mkdir(parents=True, exist_ok=True)
+        for table in tables:
+            shutil.copyfile(root / table.name, out / table.name)
+    print("Verified PopQA peak comparisons and rival strength in", out)
+
+
+def run_peak_models(models_dir, out, dry):
+    models_dir = models_dir.expanduser().resolve()
+    models = json.loads((ROOT / "configs/popqa_decoys_20261227.json").read_text())[
+        "models"
+    ]
+    if not dry and out.exists() and any(out.iterdir()):
+        raise ValueError(
+            f"Choose an empty --out directory for new model runs. Found {out}."
+        )
+    for model in models:
+        run("check_decoy_d0", models_dir / model, out / model, dry=dry)
+        for stage in ("generate", "reference", "chat"):
+            run("run_popqa_decoys", stage, models_dir / model, "--out", out, dry=dry)
+    run("analyze_popqa_decoys", out, dry=dry)
+    for model in models:
+        run("fit_popqa_decoy_probe", models_dir / model, "--out", out, dry=dry)
+    run("analyze_popqa_followup", out, dry=dry)
 
 
 def full(args):
@@ -282,6 +353,22 @@ def main():
         "--archive", type=Path, help=f"Use another copy of scores/{ARCHIVE}"
     )
     fast.add_argument("--out", type=Path, default=ROOT / "outputs/quick")
+    peak = commands.add_parser(
+        "peaks", help="Verify the main PopQA peak results or repeat the model runs"
+    )
+    inputs = peak.add_mutually_exclusive_group()
+    inputs.add_argument(
+        "--archive", type=Path, help=f"Use another copy of scores/{PEAK_ARCHIVE}"
+    )
+    inputs.add_argument(
+        "--models-dir",
+        type=Path,
+        help="Run the three checkpoints instead of checking scores",
+    )
+    peak.add_argument("--out", type=Path, help="Directory for tables or new model runs")
+    peak.add_argument(
+        "--dry-run", action="store_true", help="Preview the checkpoint run"
+    )
     slow = commands.add_parser(
         "full", help="Run all five models or one stage at a time"
     )
@@ -305,6 +392,15 @@ def main():
     try:
         if args.command == "quick":
             render_scores(fetch_scores(args.archive), args.out, verify=True)
+        elif args.command == "peaks":
+            if args.models_dir:
+                out = args.out or ROOT / "outputs/popqa_decoys_new"
+                run_peak_models(args.models_dir, out.resolve(), args.dry_run)
+            elif args.dry_run:
+                parser.error("peaks --dry-run requires --models-dir")
+            else:
+                archive = args.archive or ROOT / "scores" / PEAK_ARCHIVE
+                check_peaks(archive, args.out or ROOT / "outputs/quick/peaks")
         else:
             if args.model and args.stage != "infer":
                 parser.error(

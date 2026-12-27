@@ -3,12 +3,13 @@
 </p>
 
 <p align="center">
-  <strong>Looks Can Be Deceiving: Incorrect Answers Can Mimic Signals of Factual Recall in LLMs</strong>
+  <strong>Looks Can Be Deceiving: Distractor Choice Shapes Evidence for Factual Recall in LLMs</strong>
 </p>
 <p align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#the-paired-test">Method</a> &nbsp;·&nbsp;
   <a href="#what-the-readout-reveals">Results</a> &nbsp;·&nbsp;
+  <a href="#the-popqa-peak-test">Peak test</a> &nbsp;·&nbsp;
   <a href="scores/">Scores</a> &nbsp;·&nbsp;
   <a href="#full-reproduction">Full reproduction</a>
 </p>
@@ -18,38 +19,45 @@ Ask Qwen3-8B where Chang Beer comes from and it answers **China**. A readout of 
 There is another explanation. If China rises late, several countries could have been ahead of it. To tell how much the lead says about Thailand, we need to see what happens to a plausible wrong answer on the **same question**.
 
 <p align="center">
-  <a href="assets/overview.png"><img src="assets/overview.png" width="100%" alt="Qwen3-8B completes Th as Thailand and Viet as Vietnam. On the original question, Th leads China by 0.35 logits and Viet trails by 3.69. The pair contributes plus one."></a>
+  <a href="assets/overview.png"><img src="assets/overview.png" width="100%" alt="On the original question, Th leads China by 0.35 logits and Viet trails by 3.69. Only the correct start leads, so the pair contributes plus one."></a>
 </p>
 
-> **The rival matters.** On eligible Qwen3-8B errors in TriviaQA, the correct start leads **39.5%** of the time. A plausible wrong start leads **36.1%** of the time. On PopQA, the same comparison yields a much wider gap.
+> **The rival matters.** On eligible Qwen3-8B errors in TriviaQA, the correct start leads **39.5%** of the time. A plausible wrong start leads **36.1%** of the time. On PopQA, changing which wrong answers compete in an eight-rival test lowers pass rates by **13–16 percentage points** under uniform sampling and **less than two** when each pool supplies its strongest rivals.
 
 ## Quick start
 
-Download and extract the **entire repository**. The [6 MB score archive](scores/midlayer-recall-numerics-v1.zip) is included. Leave it zipped inside `scores/`. Run these commands from the repository root with Python 3.10 or newer.
+Download and extract the **entire repository**. Keep both ZIPs in [scores/](scores/) intact. They contain the paired and selection scores (6 MiB) and the main PopQA peak counts (18 KiB). Run these commands from the repository root with Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install 'numpy>=1.24' 'scipy>=1.10'
 python scripts/reproduce.py quick
+python scripts/reproduce.py peaks
 ```
 
-Once NumPy and SciPy are installed, `quick` runs offline on CPU. It verifies the archive's SHA-256 and recomputes the results without model weights or dataset access. Look for `All numerical checks passed.` and three files in `outputs/quick/`.
+Both commands verify their archive and run offline on CPU. No checkpoints or benchmark downloads are needed.
+
+- `quick` prints `All numerical checks passed.` and writes two charts and a CSV to `outputs/quick/`.
+- `peaks` recomputes the [eight-rival test](docs/popqa_decoys.md#recompute-from-the-saved-counts) from paired counts and writes two CSVs to `outputs/quick/peaks/`.
 
 | Output | What to check |
 | :--- | :--- |
 | [`paired-leads.svg`](assets/paired-leads.svg) | Qwen3-8B excess of **+3.4** points on TriviaQA and **+25.0** on PopQA |
 | [`answer-competition.svg`](assets/answer-competition.svg) | **1,024** wins against the original error, **541** against all errors |
+| `peaks/comparisons.csv` | Compare `uniform` with `top_final` and see `seeded` for verdict changes |
+| `peaks/strength.csv` | Chance of drawing a rival at least as strong as the correct start at the final layer |
 | `selectors.csv` | Probe AUC, corrections, losses and net changes for all five models |
 
 <details>
-<summary>Use a separate copy of the score archive</summary>
+<summary>Use separate copies of the score archives</summary>
 
 ```bash
 python scripts/reproduce.py quick --archive /path/to/midlayer-recall-numerics-v1.zip
+python scripts/reproduce.py peaks --archive /path/to/popqa-peaks-v1.zip
 ```
 
-The checker uses the repository's own code to verify the paired estimates, alternative rivals and 20 validation-selected switching settings. The ZIP contains numerical scores. Rebuilding the layer trajectories and hidden-state projections requires the [model runs](docs/reproduction.md).
+The checker uses the repository's own code to verify the paired estimates, alternative rivals and 20 validation-selected switching settings. Rebuilding the layer trajectories and hidden-state projections requires the [model runs](docs/reproduction.md).
 
 </details>
 
@@ -64,7 +72,7 @@ For Qwen3-8B on TriviaQA, 64 of the 116 correct leads are shared. Only the corre
 ## What the readout reveals
 
 <p align="center">
-  <a href="assets/lead-rates.png"><img src="assets/lead-rates.png" width="100%" alt="Correct and foil lead rates by transformer block. They track closely on Qwen3-8B TriviaQA and Llama-3.2-3B PopQA, and separate on both Qwen3 models on PopQA."></a>
+  <a href="assets/lead-rates.png"><img src="assets/lead-rates.png" width="60%" alt="Correct and foil lead rates by transformer block. They track closely on Qwen3-8B TriviaQA and Llama-3.2-3B PopQA, and separate on both Qwen3 models on PopQA."></a>
   <br>
   <sub>Each point tests one block. The paired test averages each question’s margin across the shaded blocks before checking its sign.</sub>
 </p>
@@ -78,12 +86,34 @@ For Qwen3-8B on TriviaQA, 64 of the 116 correct leads are shared. Only the corre
 
 We first check whether the readout distinguishes correct starts from foils on questions the model answers correctly. Six of ten model–dataset pairs pass this check. Only the two Qwen3 models pass on both datasets. A lead alone cannot establish that the model recalled a fact and later suppressed it.
 
+## The PopQA peak test
+
+Would a test of factual recall give the same verdict if we changed only the wrong answers? We independently implemented the [peak criterion of Ruscio and Thompson](https://arxiv.org/html/2603.13911v2). Each first token gets its highest score across 40–90% of the model’s depth. The correct start passes if its peak beats the peak of **every one of eight rivals**.
+
+We keep the prompt, target, final winner and all token scores fixed. One pool supplies answers to **other questions about the same relation**, the other supplies **wrong answers generated for this question**. Both exclude the winner and recognized correct starts. We average over all uniform draws of eight distinct starts from each pool.
+
+| Raw readout | Eligible questions | Same relation | Same question | Drop (pp) | Drop using top eight (pp) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3-4B | 420 | 26.45% | 13.49% | **12.96** | 0.24 |
+| Qwen3-8B | 408 | 27.79% | 13.55% | **14.24** | 0.74 |
+| Llama-3.1-8B | 373 | 34.57% | 18.34% | **16.24** | 1.61 |
+
+The three-example prompts use 500 PopQA questions per model. We keep first-token errors with enough rivals on both sides. This differs from the chat sample above. Drops use unrounded rates. In one fixed draw for Qwen3-8B, **72 questions went from pass to fail and 15 from fail to pass**.
+
+<p align="center">
+  <a href="assets/rival-strength.png"><img src="assets/rival-strength.png" width="55%" alt="Chance that at least one of eight rivals matches or beats the target’s final first-token score. For Qwen3-8B this rises from 58.8% to 84.4%."></a>
+  <br>
+  <sub>How often does a uniform draw include a rival at least as strong as the correct start at the final layer?</sub>
+</p>
+
+**The sampling rule changes the comparison.** Uniform draws from the same question more often include a strong rival. If both pools supply their eight highest-scoring starts at the final layer, the gaps shrink below two points and all three paired 95% intervals include zero. Reporting the source and the sampling rule together makes a pass rate interpretable. The [experiment guide](docs/popqa_decoys.md) covers the other readouts, matched rivals and per-question decisions.
+
 ## Recognizing an answer and choosing one
 
 <p align="center">
-  <a href="assets/hidden-states.png"><img src="assets/hidden-states.png" width="100%" alt="Qwen3-8B at block 22. The correct answer beats its foil in 61.1% of projected pairs at the first token and 88.9% at the last. The right panels summarize five models across seven depths."></a>
+  <a href="assets/hidden-states.png"><img src="assets/hidden-states.png" width="100%" alt="Qwen3-8B at block 22 on 294 TriviaQA errors. The correct answer beats its foil in 51.0% of projected pairs at the first token and 86.7% at the last. The right panels summarize five models across seven depths."></a>
   <br>
-  <sub>Each dot pairs two answers to one question. Above the diagonal, the correct answer scores higher. The last panel shows the change in win rate in percentage points.</sub>
+  <sub>Each dot pairs the correct answer with one foil. At block 22, the correct answer scores higher on 150 of 294 errors at its first token and 255 at its last. The projection here is fitted separately from the selector below.</sub>
 </p>
 
 On the Chang Beer question, the probe scores Thailand above Vietnam after reading both answers. Yet it ranks **China first, Thailand second and Vietnam twelfth** out of 36 candidates. The user still gets China.
@@ -106,6 +136,19 @@ Always returning the probe's favorite answer reduces accuracy in every tested mo
 | **All five** | — | **541** | **802** | **−261** | **+116** |
 
 Counts compare complete answers with greedy decoding on 1,500 TriviaQA questions per model. Only 1,546 of the 4,116 greedy errors had a correct candidate available. Summed log probability improves exact match, with 96 of its 116 net gains coming from shorter replacements.
+
+### What changes when the pool grows?
+
+We keep the original answer, add alternatives in order of decreasing mean token log probability and hold the probe scores fixed. This exploratory analysis reuses the 1,000 confirmation questions per model from the results above, giving 5,000 responses.
+
+| Candidates | Fixed | Spoiled | Net vs. greedy |
+| ---: | ---: | ---: | ---: |
+| 2 | 110 | 63 | +47 |
+| 5 | 285 | 176 | **+109** |
+| 10 | 344 | 275 | +69 |
+| Full pool | 344 | 508 | **−164** |
+
+Expanding from five candidates to the full pool adds **59 corrections and 332 losses**. The same probe improves accuracy with five candidates and reduces it with the full pool in all five models.
 
 <details>
 <summary>Exploratory result · When should the system keep its original answer?</summary>
@@ -145,3 +188,10 @@ python scripts/reproduce.py full --models-dir "$HOME/models"
 | Aggregate results | `full --stage analyze` | Reports, tables, figures and numerical archive |
 
 Append the stage arguments to `python scripts/reproduce.py`. The frozen protocols specify the [TriviaQA](configs/flip_protocol_20261203.json), [PopQA](configs/flip_popqa_protocol_20261203.json) and [answer selection](configs/flip_supp_protocol_20261203.json) experiments.
+
+For the [three-model peak experiment](docs/popqa_decoys.md#run-from-model-checkpoints), keep the PopQA inputs and traces from the five-model run. Switch to the separate Transformers 4.57.1 environment in the guide. Preview the commands, then run them with a fresh output directory.
+
+```bash
+python scripts/reproduce.py peaks --models-dir "$HOME/models" --dry-run
+python scripts/reproduce.py peaks --models-dir "$HOME/models" --out outputs/popqa_decoys_new
+```

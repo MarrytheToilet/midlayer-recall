@@ -1,0 +1,17 @@
+{
+  "id": "popqa_decoys_followup_20261227",
+  "parent_sha256": "1a7b2e11efa70fd8e5b6691c0dda64817f377002d4ee84df127196cd5949a32a",
+  "status": "Exploratory follow-up after observing primary raw and ridge effects. Do not replace the primary analysis.",
+  "arm": "reference",
+  "seeds": [0, 1, 2],
+  "rank": 128,
+  "epochs": 30,
+  "batch": 64,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "sampling_seed": 0,
+  "train": "Canonical first ID against up to 8 distinct same-relation IDs from the 1350 train records, excluding own alias IDs. Omit training records with no remaining rival or a noncontent target. Freeze candidate sets. Final 150 of 1500 for validation. Candidate cross-entropy, Xavier-uniform matrices, RMS-normalized input state. Randomized positive drawn per item before training. Same initial weights, masks and batches. Select minimum validation loss separately per layer and objective.",
+  "test": "Peak bilinear scores. All three readers must beat each of the same eight rivals. Uniform draws integrated exactly. Paired bootstrap over records, training seeds reported separately. Compare trained and randomized readers and both intersections. Repeat with top final ranks. Seed 0 is the displayed run.",
+  "match": "For each record, remove shared token IDs from both banks. In descending final log probability, pair distinct IDs one to one whenever distance is within caliper, otherwise discard the stronger one. Keep at least eight pairs. Compare exact uniform pass over paired IDs against uniform disjoint banks on exactly these records. Matching uses no intermediate scores.",
+  "calipers": [0.5, 0.25, 1.0]
+}

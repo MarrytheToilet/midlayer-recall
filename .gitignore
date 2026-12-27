@@ -87,8 +87,9 @@ dist/
 *.tar.*
 *.tgz
 *.[Zz][Ii][Pp]
-# Only the published score bundle belongs in a source checkout.
+# Offline numerical checks, including the fixed PopQA peak test.
 !/scores/midlayer-recall-numerics-v1.zip
+!/scores/popqa-peaks-v1.zip
 *.deb
 
 # Manuscript and editorial notes stay local by default

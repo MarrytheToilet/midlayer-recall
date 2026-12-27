@@ -93,3 +93,86 @@ def test_full_plan_covers_five_models_and_freezes_before_evaluation(tmp_path):
     )
     assert "build_flip_supplement.py --numerics-only" in plan
     assert not list(tmp_path.iterdir())
+
+
+def test_peak_counts_reproduce_primary_results_without_model_arrays(tmp_path):
+    import csv
+    from zipfile import ZipFile
+
+    path = reproduce.ROOT / "scores" / reproduce.PEAK_ARCHIVE
+    with ZipFile(path) as archive:
+        assert sorted(archive.namelist()) == [
+            "comparisons.csv",
+            "counts.csv",
+            "strength.csv",
+        ]
+    reproduce.check_peaks(path, tmp_path)
+    with (tmp_path / "comparisons.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 9
+    qwen = {r["rule"]: r for r in rows if r["model"] == "Qwen3-8B"}
+    assert round(float(qwen["uniform"]["gap"]), 2) == 14.24
+    assert round(float(qwen["top_final"]["gap"]), 2) == 0.74
+    assert float(qwen["seeded"]["lost_count"]) == 72
+    assert float(qwen["seeded"]["gained_count"]) == 15
+
+
+def test_peaks_rejects_unverified_input_before_writing(tmp_path):
+    archive = tmp_path / "scores.zip"
+    archive.write_bytes(b"partial download")
+    with pytest.raises(ValueError, match="SHA-256"):
+        reproduce.check_peaks(archive, tmp_path / "tables")
+    assert not (tmp_path / "tables").exists()
+
+
+def test_peak_tables_tolerate_rounding_but_reject_changed_or_missing_rows(tmp_path):
+    ref, actual = tmp_path / "ref.csv", tmp_path / "actual.csv"
+    ref.write_text("model,gap\nexample,1.23\n")
+    actual.write_text("model,gap\nexample,1.230001\n")
+    reproduce.compare_tables(ref, actual)
+    for rows in ["", "other,1.23\n", "example,1.25\n", "example,1.23\nextra,3\n"]:
+        actual.write_text("model,gap\n" + rows)
+        with pytest.raises(ValueError, match="differs"):
+            reproduce.compare_tables(ref, actual)
+
+
+def test_peak_plan_checks_each_model_before_scoring_and_reuses_primary_results(
+    tmp_path,
+):
+    plan = subprocess.check_output(
+        [
+            sys.executable,
+            reproduce.__file__,
+            "peaks",
+            "--models-dir",
+            "models",
+            "--out",
+            "results",
+            "--dry-run",
+        ],
+        cwd=tmp_path,
+        text=True,
+    )
+    assert (
+        plan.count("check_decoy_d0.py") == plan.count("fit_popqa_decoy_probe.py") == 3
+    )
+    for model in ("Qwen3-4B", "Qwen3-8B", "Llama-3.1-8B-Instruct"):
+        checkpoint = tmp_path / "models" / model
+        assert (
+            plan.index(f"check_decoy_d0.py {checkpoint}")
+            < plan.index(f"run_popqa_decoys.py generate {checkpoint}")
+            < plan.index(f"run_popqa_decoys.py reference {checkpoint}")
+            < plan.index(f"run_popqa_decoys.py chat {checkpoint}")
+            < plan.index("analyze_popqa_decoys.py")
+            < plan.index(f"fit_popqa_decoy_probe.py {checkpoint}")
+            < plan.index("analyze_popqa_followup.py")
+        )
+    assert not list(tmp_path.iterdir())
+
+
+def test_peak_model_run_preserves_existing_results(tmp_path):
+    previous = tmp_path / "comparisons.csv"
+    previous.write_text("unchanged")
+    with pytest.raises(ValueError, match="empty"):
+        reproduce.run_peak_models(tmp_path / "models", tmp_path, False)
+    assert previous.read_text() == "unchanged"
